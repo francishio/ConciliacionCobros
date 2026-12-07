@@ -8,6 +8,7 @@
 import { NextResponse } from 'next/server'
 import { adminDb } from '@/src/db/admin'
 import { resolverTenant, sesionActual } from '@/src/auth/session'
+import { registrarUsoSesion } from '@/src/uso/registrar'
 import { descifrar } from '@/src/config/crypto'
 import { obtenerPagosClover, obtenerRefundsClover } from '@/src/ingesta/clover'
 import { ingestarTransaccionesBulk } from '@/src/ingesta/persistir'
@@ -44,6 +45,7 @@ export async function POST(req: Request): Promise<Response> {
     const ctx = await resolverTenant(tenant)
     if (!ctx) return NextResponse.json({ error: 'No se pudo resolver el cliente.' }, { status: 400 })
     const { tenantId } = ctx
+    await registrarUsoSesion('RELEER_CLOVER', { tenantId, detalle: periodo })
 
     const [cuentas, pasarela] = await Promise.all([
       adminDb.cuentaPasarela.findMany({

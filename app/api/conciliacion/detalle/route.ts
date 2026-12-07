@@ -7,6 +7,7 @@
 import { NextResponse } from 'next/server'
 import { adminDb } from '@/src/db/admin'
 import { resolverTenant } from '@/src/auth/session'
+import { registrarUsoSesion } from '@/src/uso/registrar'
 import { clasificarTipoCobro } from '@/src/acreditaciones/tipo-cobro'
 
 export const runtime = 'nodejs'
@@ -55,6 +56,7 @@ export async function GET(req: Request): Promise<Response> {
     const periodo = (url.searchParams.get('periodo') ?? '').trim()
     if (!/^\d{4}-\d{2}$/.test(periodo)) return NextResponse.json({ error: 'Período inválido.' }, { status: 400 })
     const tenantId = ctx.tenantId
+    await registrarUsoSesion('VER_DETALLE', { tenantId, detalle: periodo })
     const scope = url.searchParams.get('scope')
 
     // Filtro opcional de un día (YYYY-MM-DD), en hora de Argentina (UTC-3).

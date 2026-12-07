@@ -8,6 +8,7 @@ import { adminDb } from '@/src/db/admin'
 import { firmarSesion, SESSION_COOKIE } from '@/src/auth/jwt'
 import { cookieSesion } from '@/src/auth/cookies'
 import { empresaDeTokenHio, ErrorHio } from '@/src/auth/hioffice'
+import { registrarUso } from '@/src/uso/registrar'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -56,6 +57,8 @@ export async function POST(req: Request): Promise<Response> {
       tenantNombre: tenant.nombre,
       via: 'hio',
     })
+    await registrarUso({ tipo: 'ACCESO', tenantId: tenant.id, usuarioId: u.id, email: emailSso, rol: 'CLIENTE', via: 'hio' })
+
     const res = NextResponse.json({ ok: true, tenant: tenant.nombre })
     const c = cookieSesion(60 * 60 * 24 * 7)
     res.cookies.set(SESSION_COOKIE, token, c)

@@ -190,8 +190,31 @@ model Tenant {
   matchingProfile   MatchingProfile?
   configHiopos      ConfigHiopos?
   usuarios          Usuario[]
+  eventosUso        EventoUso[]
 
   @@map("tenant")
+}
+
+// Registro de uso de la app (accesos + acciones clave) para medir cuánto la usa
+// cada cliente. Se escribe best-effort (nunca rompe el request) y se lee solo
+// desde el panel de super admin (vía adminDb). tenantId nullable: los eventos de
+// super admin no tienen cliente; los del cliente sí.
+model EventoUso {
+  id        String   @id @default(uuid())
+  tenantId  String? // cliente al que corresponde el evento
+  usuarioId String? // usuario que lo generó (no FK: el técnico de HIOFFICE puede variar)
+  email     String?
+  rol       String? // SUPERADMIN | CLIENTE
+  via       String? // hio | google | password (cómo entró)
+  tipo      String // ACCESO | RELEER_HIOPOS | RELEER_CLOVER | VER_DETALLE | CONFIG_REGLAS
+  detalle   String? // contexto opcional (ej. período, establecimiento)
+  fechaHora DateTime @default(now())
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, fechaHora])
+  @@index([tipo, fechaHora])
+  @@map("evento_uso")
 }
 
 // Establecimiento / tienda dentro de una empresa (Tenant). Los cobros de HIOPOS

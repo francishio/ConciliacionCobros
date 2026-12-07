@@ -4,7 +4,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { SESSION_COOKIE, verificarSesion } from '@/src/auth/jwt'
 
-const RUTAS_ADMIN = ['/config', '/pasarelas']
+const RUTAS_ADMIN = ['/config', '/pasarelas', '/uso']
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl

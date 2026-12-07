@@ -5,6 +5,7 @@
 import { NextResponse } from 'next/server'
 import { adminDb } from '@/src/db/admin'
 import { sesionActual, resolverTenant } from '@/src/auth/session'
+import { registrarUsoSesion } from '@/src/uso/registrar'
 import { TIPOS_COBRO } from '@/src/acreditaciones/tipo-cobro'
 
 export const runtime = 'nodejs'
@@ -78,6 +79,7 @@ export async function POST(req: Request): Promise<Response> {
       create: { tenantId, proveedor, tipoCobro, plazoDias, habiles, comisionPct },
       update: { plazoDias, habiles, comisionPct },
     })
+    await registrarUsoSesion('CONFIG_REGLAS', { tenantId, detalle: `${proveedor}/${tipoCobro}` })
     return NextResponse.json({ ok: true })
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 400 })

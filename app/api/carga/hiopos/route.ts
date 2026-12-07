@@ -4,6 +4,7 @@
 import { NextResponse } from 'next/server'
 import { adminDb } from '@/src/db/admin'
 import { resolverTenant, sesionActual } from '@/src/auth/session'
+import { registrarUsoSesion } from '@/src/uso/registrar'
 import { descifrar } from '@/src/config/crypto'
 import { HioposBridgeClient } from '@/src/ingesta/hiopos/bridge'
 import { parseCobrosHiopos } from '@/src/ingesta/hiopos/cobros'
@@ -36,6 +37,7 @@ export async function POST(req: Request): Promise<Response> {
     const ctx = await resolverTenant(tenant)
     if (!ctx) return NextResponse.json({ error: 'No se pudo resolver el cliente.' }, { status: 400 })
     const { tenantId } = ctx
+    await registrarUsoSesion('RELEER_HIOPOS', { tenantId, detalle: periodo })
 
     const t = await adminDb.tenant.findUnique({ where: { id: tenantId }, select: { configHiopos: true } })
     const cfg = t?.configHiopos

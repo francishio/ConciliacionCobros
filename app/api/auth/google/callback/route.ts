@@ -6,6 +6,7 @@ import { exchangeCode, verifyIdToken, callbackUri, requestOrigin } from '@/src/a
 import { adminDb } from '@/src/db/admin'
 import { firmarSesion, SESSION_COOKIE } from '@/src/auth/jwt'
 import { cookieSesion } from '@/src/auth/cookies'
+import { registrarUso } from '@/src/uso/registrar'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -60,6 +61,8 @@ export async function GET(req: Request): Promise<Response> {
     tenantId: u.tenantId,
     tenantNombre: u.tenant?.nombre ?? null,
   })
+
+  await registrarUso({ tipo: 'ACCESO', tenantId: u.tenantId, usuarioId: u.id, email: u.email, rol: u.rol, via: 'google' })
 
   const destino = u.rol === 'SUPERADMIN' ? '/pasarelas' : '/conciliacion'
   const res = NextResponse.redirect(new URL(destino, requestOrigin(req)))

@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs'
 import { adminDb } from '@/src/db/admin'
 import { firmarSesion, SESSION_COOKIE } from '@/src/auth/jwt'
 import { cookieSesion } from '@/src/auth/cookies'
+import { registrarUso } from '@/src/uso/registrar'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -30,6 +31,8 @@ export async function POST(req: Request): Promise<Response> {
       tenantId: u.tenantId,
       tenantNombre: u.tenant?.nombre ?? null,
     })
+
+    await registrarUso({ tipo: 'ACCESO', tenantId: u.tenantId, usuarioId: u.id, email: u.email, rol: u.rol, via: 'password' })
 
     const res = NextResponse.json({ rol: u.rol, redirect: u.rol === 'SUPERADMIN' ? '/pasarelas' : '/conciliacion' })
     res.cookies.set(SESSION_COOKIE, token, cookieSesion(60 * 60 * 24 * 7))

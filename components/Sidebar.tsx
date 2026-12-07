@@ -17,6 +17,7 @@ const nav: Grupo[] = [
       { label: 'Conc HIO-PAS', href: '/conciliacion' },
       { label: 'Acreditaciones', href: '/acreditaciones' },
       { label: 'Sugerencias', href: '/sugerencias' },
+      { label: 'Uso', href: '/uso' },
     ],
   },
   {
