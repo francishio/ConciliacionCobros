@@ -2,11 +2,9 @@
 
 // Uso por cliente (super admin): accesos + acciones clave en una ventana de días.
 // Mide cuánto usa cada cliente la app (y por qué vía entra: HIOFFICE vs login propio).
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 
-interface Cliente {
-  tenantId: string | null
-  nombre: string
+interface Conteo {
   accesos: number
   viaHio: number
   viaPropio: number
@@ -15,6 +13,14 @@ interface Cliente {
   verDetalle: number
   configReglas: number
   ultimoAcceso: string | null
+}
+interface Usuario extends Conteo {
+  email: string
+}
+interface Cliente extends Conteo {
+  tenantId: string | null
+  nombre: string
+  usuarios: Usuario[]
 }
 interface Datos {
   dias: number
@@ -30,11 +36,18 @@ function fmtFechaHora(iso: string | null): string {
   return `${f(d.getDate())}/${f(d.getMonth() + 1)} ${f(d.getHours())}:${f(d.getMinutes())}`
 }
 
+// El SSO de HIOFFICE entra con un usuario técnico (hioffice-<id>@sso.hioffice).
+function etiquetaUsuario(email: string): string {
+  return /^hioffice-.*@sso\.hioffice$/i.test(email) ? 'HIOFFICE (SSO)' : email
+}
+
 export default function UsoPage() {
   const [dias, setDias] = useState(30)
   const [data, setData] = useState<Datos | null>(null)
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [abierto, setAbierto] = useState<Set<string>>(new Set())
+  const toggle = (k: string) => setAbierto((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n })
 
   useEffect(() => {
     let vivo = true
@@ -113,19 +126,50 @@ export default function UsoPage() {
                 {data.clientes.length === 0 ? (
                   <tr><td colSpan={9} className="px-3 py-10 text-center" style={{ color: 'var(--muted)' }}>Sin uso de clientes en el período.</td></tr>
                 ) : (
-                  data.clientes.map((c) => (
-                    <tr key={c.tenantId ?? c.nombre} style={{ borderTop: '1px solid var(--border)' }}>
-                      <td className="px-3 py-2 font-semibold">{c.nombre}</td>
-                      <td className="px-2.5 py-2 text-center font-semibold" style={{ color: 'var(--hio)' }}>{c.accesos}</td>
-                      <td className="px-2.5 py-2 text-center">{c.viaHio || '—'}</td>
-                      <td className="px-2.5 py-2 text-center">{c.viaPropio || '—'}</td>
-                      <td className="px-2.5 py-2 text-center">{c.releerHiopos || '—'}</td>
-                      <td className="px-2.5 py-2 text-center">{c.releerClover || '—'}</td>
-                      <td className="px-2.5 py-2 text-center">{c.verDetalle || '—'}</td>
-                      <td className="px-2.5 py-2 text-center">{c.configReglas || '—'}</td>
-                      <td className="px-3 py-2 text-right" style={{ color: 'var(--muted2)' }}>{fmtFechaHora(c.ultimoAcceso)}</td>
-                    </tr>
-                  ))
+                  data.clientes.map((c) => {
+                    const k = c.tenantId ?? c.nombre
+                    const open = abierto.has(k)
+                    return (
+                      <Fragment key={k}>
+                        <tr
+                          onClick={() => c.usuarios.length && toggle(k)}
+                          style={{ borderTop: '1px solid var(--border)', cursor: c.usuarios.length ? 'pointer' : 'default' }}
+                        >
+                          <td className="px-3 py-2 font-semibold">
+                            <span className="mr-1 inline-block w-3 text-[10px]" style={{ color: 'var(--muted)' }}>
+                              {c.usuarios.length ? (open ? '▾' : '▸') : ''}
+                            </span>
+                            {c.nombre}
+                            {c.usuarios.length > 1 && (
+                              <span className="ml-1.5 text-[10px] font-normal" style={{ color: 'var(--muted)' }}>· {c.usuarios.length} usuarios</span>
+                            )}
+                          </td>
+                          <td className="px-2.5 py-2 text-center font-semibold" style={{ color: 'var(--hio)' }}>{c.accesos}</td>
+                          <td className="px-2.5 py-2 text-center">{c.viaHio || '—'}</td>
+                          <td className="px-2.5 py-2 text-center">{c.viaPropio || '—'}</td>
+                          <td className="px-2.5 py-2 text-center">{c.releerHiopos || '—'}</td>
+                          <td className="px-2.5 py-2 text-center">{c.releerClover || '—'}</td>
+                          <td className="px-2.5 py-2 text-center">{c.verDetalle || '—'}</td>
+                          <td className="px-2.5 py-2 text-center">{c.configReglas || '—'}</td>
+                          <td className="px-3 py-2 text-right" style={{ color: 'var(--muted2)' }}>{fmtFechaHora(c.ultimoAcceso)}</td>
+                        </tr>
+                        {open &&
+                          c.usuarios.map((u) => (
+                            <tr key={k + '|' + u.email} style={{ background: 'var(--surface2)' }}>
+                              <td className="py-1.5 pl-8 pr-3 text-[11.5px]" style={{ color: 'var(--muted2)' }}>{etiquetaUsuario(u.email)}</td>
+                              <td className="px-2.5 py-1.5 text-center text-[11.5px]">{u.accesos}</td>
+                              <td className="px-2.5 py-1.5 text-center text-[11.5px]">{u.viaHio || '—'}</td>
+                              <td className="px-2.5 py-1.5 text-center text-[11.5px]">{u.viaPropio || '—'}</td>
+                              <td className="px-2.5 py-1.5 text-center text-[11.5px]">{u.releerHiopos || '—'}</td>
+                              <td className="px-2.5 py-1.5 text-center text-[11.5px]">{u.releerClover || '—'}</td>
+                              <td className="px-2.5 py-1.5 text-center text-[11.5px]">{u.verDetalle || '—'}</td>
+                              <td className="px-2.5 py-1.5 text-center text-[11.5px]">{u.configReglas || '—'}</td>
+                              <td className="px-3 py-1.5 text-right text-[11.5px]" style={{ color: 'var(--muted)' }}>{fmtFechaHora(u.ultimoAcceso)}</td>
+                            </tr>
+                          ))}
+                      </Fragment>
+                    )
+                  })
                 )}
               </tbody>
             </table>

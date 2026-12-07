@@ -23,15 +23,13 @@ export async function GET(req: Request): Promise<Response> {
     const [eventos, tenants] = await Promise.all([
       adminDb.eventoUso.findMany({
         where: { fechaHora: { gte: desde }, rol: 'CLIENTE' }, // solo uso del cliente
-        select: { tenantId: true, tipo: true, via: true, fechaHora: true },
+        select: { tenantId: true, email: true, tipo: true, via: true, fechaHora: true },
       }),
       adminDb.tenant.findMany({ select: { id: true, nombre: true } }),
     ])
     const nombreDe = new Map(tenants.map((t) => [t.id, t.nombre]))
 
-    type Fila = {
-      tenantId: string | null
-      nombre: string
+    type Contador = {
       accesos: number
       viaHio: number
       viaPropio: number
@@ -41,32 +39,51 @@ export async function GET(req: Request): Promise<Response> {
       configReglas: number
       ultimoAcceso: string | null
     }
+    const nuevo = (): Contador => ({ accesos: 0, viaHio: 0, viaPropio: 0, releerHiopos: 0, releerClover: 0, verDetalle: 0, configReglas: 0, ultimoAcceso: null })
+    // Aplica un evento a un contador (del cliente o del usuario).
+    const aplicar = (c: Contador, tipo: string, via: string | null, iso: string) => {
+      switch (tipo) {
+        case 'ACCESO':
+          c.accesos++
+          if (via === 'hio') c.viaHio++
+          else c.viaPropio++
+          if (!c.ultimoAcceso || iso > c.ultimoAcceso) c.ultimoAcceso = iso
+          break
+        case 'RELEER_HIOPOS': c.releerHiopos++; break
+        case 'RELEER_CLOVER': c.releerClover++; break
+        case 'VER_DETALLE': c.verDetalle++; break
+        case 'CONFIG_REGLAS': c.configReglas++; break
+      }
+    }
+
+    type Fila = Contador & { tenantId: string | null; nombre: string; usuarios: Map<string, Contador & { email: string }> }
     const porCliente = new Map<string, Fila>()
     const porDia = new Map<string, number>()
 
     for (const e of eventos) {
       const k = e.tenantId ?? 'sin'
+      const iso = e.fechaHora.toISOString()
       let f = porCliente.get(k)
       if (!f) {
-        f = { tenantId: e.tenantId, nombre: nombreDe.get(e.tenantId ?? '') ?? '(sin cliente)', accesos: 0, viaHio: 0, viaPropio: 0, releerHiopos: 0, releerClover: 0, verDetalle: 0, configReglas: 0, ultimoAcceso: null }
+        f = { tenantId: e.tenantId, nombre: nombreDe.get(e.tenantId ?? '') ?? '(sin cliente)', ...nuevo(), usuarios: new Map() }
         porCliente.set(k, f)
       }
-      switch (e.tipo) {
-        case 'ACCESO':
-          f.accesos++
-          if (e.via === 'hio') f.viaHio++
-          else f.viaPropio++
-          if (!f.ultimoAcceso || e.fechaHora.toISOString() > f.ultimoAcceso) f.ultimoAcceso = e.fechaHora.toISOString()
-          porDia.set(diaAr(e.fechaHora), (porDia.get(diaAr(e.fechaHora)) ?? 0) + 1)
-          break
-        case 'RELEER_HIOPOS': f.releerHiopos++; break
-        case 'RELEER_CLOVER': f.releerClover++; break
-        case 'VER_DETALLE': f.verDetalle++; break
-        case 'CONFIG_REGLAS': f.configReglas++; break
-      }
+      aplicar(f, e.tipo, e.via, iso)
+      // desglose por usuario (clave = email)
+      const em = e.email ?? '(sin email)'
+      let u = f.usuarios.get(em)
+      if (!u) { u = { email: em, ...nuevo() }; f.usuarios.set(em, u) }
+      aplicar(u, e.tipo, e.via, iso)
+
+      if (e.tipo === 'ACCESO') porDia.set(diaAr(e.fechaHora), (porDia.get(diaAr(e.fechaHora)) ?? 0) + 1)
     }
 
-    const clientes = [...porCliente.values()].sort((a, b) => (b.ultimoAcceso ?? '').localeCompare(a.ultimoAcceso ?? ''))
+    const clientes = [...porCliente.values()]
+      .map((f) => ({
+        ...f,
+        usuarios: [...f.usuarios.values()].sort((a, b) => (b.ultimoAcceso ?? '').localeCompare(a.ultimoAcceso ?? '')),
+      }))
+      .sort((a, b) => (b.ultimoAcceso ?? '').localeCompare(a.ultimoAcceso ?? ''))
 
     // Serie diaria de accesos (rellena ceros) para el gráfico.
     const serie: { dia: string; accesos: number }[] = []
